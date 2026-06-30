@@ -1,0 +1,1432 @@
+-- variables
+local _G = getgenv() or _G
+local Players, RunService, UIS, Camera = game:GetService("Players"), game:GetService("RunService"), game:GetService("UserInputService"), workspace.CurrentCamera
+local LocalPlayer = Players.LocalPlayer
+local Lighting = game:GetService("Lighting")
+local TweenService = game:GetService("TweenService")
+local plrs = game:GetService("Players")
+local plr = plrs.LocalPlayer
+local mouse = plr:GetMouse()
+local Lighting = game:GetService("Lighting")
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local player = Players.LocalPlayer
+-- lib
+local Ui = loadstring(game:HttpGet("https://raw.githubusercontent.com/6nt0n/yesuinoui/refs/heads/main/vagrantyui.txt"))()
+local Ui = Library
+local success,espLib = pcall(function()
+    return loadstring(game:HttpGet('https://raw.githubusercontent.com/SWIMHUBISWIMMING/swimhub/refs/heads/main/old_esp_library.lua'))()
+end)
+if success then _esplib = espLib end
+-- Main configuration table with randomized property names
+local Configuration = {
+    HitboxSettings = {
+        TransparencyValue = 0.5,
+        SizeValue = 1,
+        EnabledState = false,
+        PlayerData = {},
+        bibo = "Body"
+    },
+    AimConfiguration = {
+        ActiveState = false,
+        FOVSettings = {
+            Visible = false,
+            Radius = 200
+        },
+        TargetPart = "Head",
+        ActivationKey = nil,
+        MouseButton = nil,
+        LineSettings = {
+            ShowLine = false,
+            LineObject = Drawing.new("Line")
+        },
+        FOVCircle = Drawing.new("Circle"),
+        TeleportInfo = nil,
+        AimMode = "Teleport",
+        CheckWalls = false
+    },
+    FlightSettings = {
+        Enabled = false,
+        FlightType = "FreeFly",
+        AvailableModes = {"FreeFly", "JumpFly", "ClockFly"},
+        FlightSpeed = 20,
+        ToggleKey = nil
+    },
+    AntiAimConfig = {
+        Active = false,
+        AAType = "Spin",
+        RotationSpeed = 5,
+        UndergroundOffset = -3,
+        SpinVelocity = 10
+    },
+    oldTime = Lighting.ClockTime,
+    TimeChanger = false,
+    Time = 12,
+    tpwalkspeed = 0
+    
+}
+-- Setup drawing objects with randomized properties
+Configuration.AimConfiguration.LineSettings.LineObject.Thickness = 2
+Configuration.AimConfiguration.LineSettings.LineObject.Color = Color3.fromRGB(0, 255, 255)
+Configuration.AimConfiguration.FOVCircle.Thickness = 1
+Configuration.AimConfiguration.FOVCircle.NumSides = 64
+Configuration.AimConfiguration.FOVCircle.Filled = false
+----------------------------------------------------------------------------------------------------------
+local Def = 16 
+local dibf = false
+-------------------------------------------------------------------------------------
+local UserInputService = game:GetService("UserInputService")
+local camera = workspace.CurrentCamera or workspace:WaitForChild("CurrentCamera")
+local function uBS()
+    local character = LocalPlayer.Character
+    if not character or not character:FindFirstChild("HumanoidRootPart") then return end
+    local humanoidRootPart = character.HumanoidRootPart
+
+    if _G.Library.Flags["speedB"] and _G.Library.Flags["speedB_key"] then
+        local moveDirection = Vector3.new()
+        if UserInputService:IsKeyDown(Enum.KeyCode.W) then
+            moveDirection = moveDirection + camera.CFrame.LookVector
+        end
+        if UserInputService:IsKeyDown(Enum.KeyCode.S) then
+            moveDirection = moveDirection - camera.CFrame.LookVector
+        end
+        if UserInputService:IsKeyDown(Enum.KeyCode.A) then
+            moveDirection = moveDirection - camera.CFrame.RightVector
+        end
+        if UserInputService:IsKeyDown(Enum.KeyCode.D) then
+            moveDirection = moveDirection + camera.CFrame.RightVector
+        end
+        if UserInputService:IsKeyDown(Enum.KeyCode.Space) and _G.Library.Flags["flyB"] and _G.Library.Flags["flyB_key"] then
+            moveDirection = moveDirection + camera.CFrame.UpVector
+        end
+
+        if moveDirection.Magnitude > 0 then
+            moveDirection = moveDirection.Unit
+            if not _G.Library.Flags["flyB"] or not _G.Library.Flags["flyB_key"] then
+                humanoidRootPart.Velocity = Vector3.new(
+                    moveDirection.X * _G.Library.Flags["speedBV"],
+                    humanoidRootPart.Velocity.Y,
+                    moveDirection.Z * _G.Library.Flags["speedBV"]
+                )
+            end
+            if _G.Library.Flags["flyB"] and _G.Library.Flags["flyB_key"] then
+                humanoidRootPart.Velocity = Vector3.new(
+                    moveDirection.X * _G.Library.Flags["speedBV"],
+                    moveDirection.Y * _G.Library.Flags["speedBV"],
+                    moveDirection.Z * _G.Library.Flags["speedBV"]
+                )
+            end
+        else
+            if not _G.Library.Flags["flyB"] or not _G.Library.Flags["flyB_key"] then
+                humanoidRootPart.Velocity = Vector3.new(0, humanoidRootPart.Velocity.Y, 0)
+            end
+            if _G.Library.Flags["flyB"] and _G.Library.Flags["flyB_key"] then
+                humanoidRootPart.Velocity = Vector3.new(0, 0, 0)
+            end 
+        end
+    end
+end
+local function uuu()
+    local chr = game:GetService("Players").LocalPlayer.Character
+    local hum = chr and chr:WaitForChild("Humanoid")
+    while tpwalking and _G.Library.Flags["cframe_key"] and chr and hum and hum.Parent do
+        local delta = RunService.Heartbeat:Wait()
+        if hum.MoveDirection.Magnitude > 0 then
+            if Configuration.tpwalkspeed then
+                chr:TranslateBy(hum.MoveDirection * tonumber(Configuration.tpwalkspeed) * delta * 10)
+            else
+                chr:TranslateBy(hum.MoveDirection * delta * 10)
+            end
+        end
+    end
+end
+---------------------------------------------------------------
+local lastRadius = Configuration.AimConfiguration.FOVSettings.Radius
+
+local function ufv()
+    local target
+
+    if _G.Library.Flags["dynamic"] then
+        target = (_G.Library.Flags["sa_fovsize"]) * 0.55 / math.tan(math.rad(camera.FieldOfView / 2))
+    else
+        target = _G.Library.Flags["sa_fovsize"]
+    end
+
+    -- smooth
+    lastRadius = lastRadius + (target - lastRadius) * 0.10
+    Configuration.AimConfiguration.FOVSettings.Radius = lastRadius
+end
+
+----------------------------------------------------------------
+local npcHitboxSettings = {
+    EnabledState = false,
+    NPCData = {},
+    SizeValue = 8,
+    TransparencyValue = 0.5,
+    bibo = "Body"
+}
+
+local function ProcessNPCs()
+    if not npcHitboxSettings.EnabledState then
+        -- Восстанавливаем оригинальные параметры при отключении
+        for npc, data in pairs(npcHitboxSettings.NPCData) do
+            if npc:FindFirstChild('HumanoidRootPart') and npc:FindFirstChild('Head') then
+                local root = npc.HumanoidRootPart
+                local head = npc.Head
+                
+                root.Size = data.OriginalRootSize
+                root.Transparency = data.OriginalRootTransparency
+                root.CanCollide = data.OriginalRootCanCollide
+                
+                head.Size = data.OriginalHeadSize
+                head.Transparency = data.OriginalHeadCanCollide
+                head.CanCollide = data.OriginalHeadTransparency
+            end
+        end
+        npcHitboxSettings.NPCData = {}
+        return
+    end
+
+    -- Обработка NPC
+    for _, npc in pairs(game.Workspace.AI:GetChildren()) do
+        if npc:FindFirstChild('Head') and npc:FindFirstChild('HumanoidRootPart') then
+            local root = npc.HumanoidRootPart
+            local head = npc.Head
+            
+            -- Сохраняем оригинальные данные при первом обнаружении
+            if not npcHitboxSettings.NPCData[npc] then
+                npcHitboxSettings.NPCData[npc] = {
+                    OriginalRootSize = root.Size,
+                    OriginalRootTransparency = root.Transparency,
+                    OriginalRootCanCollide = root.CanCollide,
+                    OriginalHeadSize = head.Size,
+                    OriginalHeadCanCollide = head.CanCollide,
+                    OriginalHeadTransparency = head.Transparency,
+                }
+            end
+            
+            -- Применяем изменения
+            if npcHitboxSettings.bibo == "Body" then
+                root.Size = Vector3.new(npcHitboxSettings.SizeValue, npcHitboxSettings.SizeValue, npcHitboxSettings.SizeValue)
+                root.Transparency = npcHitboxSettings.TransparencyValue
+            else
+                head.Size = Vector3.new(npcHitboxSettings.SizeValue, npcHitboxSettings.SizeValue, npcHitboxSettings.SizeValue)
+                head.Transparency = npcHitboxSettings.TransparencyValue
+                head.CanCollide = false
+            end
+        end
+    end
+end
+-------------------------------------------------------------------
+-- Noclip Boat
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local RunService = game:GetService("RunService")
+
+local HOVERBOAT_NAME = "Hoverboat" -- Название модели лодки в игре
+local COLLISION_OFF = false -- Глобальный флаг для отладки
+
+-- Основная функция
+local function handleHoverboatCollisions()
+    if not LocalPlayer.Character then return end
+    local humanoid = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+    if not humanoid then return end
+
+    -- Проверяем, сидит ли игрок в Hoverboat
+    local seat = humanoid.SeatPart
+    if seat and seat:IsA("VehicleSeat") and _G.Library.Flags["BoatN_key"] and _G.Library.Flags["BoatN"] then
+        local hoverboat = seat:FindFirstAncestorOfClass("Model")
+        if hoverboat and hoverboat.Name == HOVERBOAT_NAME then
+            -- Отключаем коллизии для всех частей лодки
+            for _, part in pairs(hoverboat:GetDescendants()) do
+                if part:IsA("BasePart") then
+                    part.CanCollide = COLLISION_OFF
+                    if COLLISION_OFF then
+                        part.Massless = true
+                        part.CollisionGroupId = 1 -- Необязательно: специальная группа коллизий
+                    else
+                        part.Massless = false
+                        part.CollisionGroupId = 0
+                    end
+                end
+            end
+            return
+        end
+    end
+    
+    -- Если не в лодке, восстанавливаем коллизии (на случай багов)
+    for _, model in pairs(workspace:GetChildren()) do
+        if model:IsA("Model") and model.Name == HOVERBOAT_NAME then
+            for _, part in pairs(model:GetDescendants()) do
+                if part:IsA("BasePart") then
+                    part.CanCollide = true
+                    part.Massless = false
+                    part.CollisionGroupId = 0
+                end
+            end
+        end
+    end
+end
+
+LocalPlayer.CharacterRemoving:Connect(function()
+    handleHoverboatCollisions()
+end)
+--------------------------------------------------------
+-- Anti-Aim functions with obfuscated names
+local OriginalRotationState = true
+local function undAA()
+    local anim = Instance.new("Animation")
+    anim.AnimationId = "rbxassetid://10147821284" -- Using rbxassetid instead of URL
+    
+    local animTrack
+    local cachedValues = {}
+    
+    local heartbeat = RunService.Heartbeat
+    local renderStepped = RunService.RenderStepped
+    
+    local function ProcessUnderground()
+        
+        if Configuration.AntiAimConfig.Active and Configuration.AntiAimConfig.AAType == "Underground" then
+            local char = LocalPlayer.Character
+            local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+            
+            if humanoid then
+                if animTrack == nil and _G.Library.Flags["aa_undergroundkey"] == true then
+                    animTrack = humanoid:LoadAnimation(anim)
+                    animTrack.Looped = false
+                    animTrack:Play(.1, 1, 0)
+                elseif _G.Library.Flags["aa_undergroundkey"] == false then
+                    if animTrack then
+                        animTrack:Stop()
+                        animTrack:Destroy()
+                    end
+                    animTrack = nil
+                end
+            end
+        end
+
+        if Configuration.AntiAimConfig.Active and Configuration.AntiAimConfig.AAType == "Underground" and animTrack then
+            local char = LocalPlayer.Character
+            local rootPart = char and char:FindFirstChild("HumanoidRootPart")
+            
+            if rootPart then
+                animTrack.TimePosition = 1.89
+                cachedValues[1] = rootPart.CFrame
+                cachedValues[2] = rootPart.AssemblyLinearVelocity
+                
+                local modifiedCF = rootPart.CFrame
+                modifiedCF = (modifiedCF + Vector3.new(0, Configuration.AntiAimConfig.UndergroundOffset, 0)) * CFrame.Angles(0, 0, math.pi)
+                rootPart.CFrame = modifiedCF
+                
+                renderStepped:Wait()
+                
+                if char and char.HumanoidRootPart then
+                    char.HumanoidRootPart.CFrame = cachedValues[1]
+                    char.HumanoidRootPart.AssemblyLinearVelocity = cachedValues[2]
+                end
+            end
+        end
+    end
+    
+    heartbeat:Connect(ProcessUnderground)
+end
+
+local function eAA()
+    local char = LocalPlayer.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+    
+    if not char or not root or not humanoid then return end
+    
+    if Configuration.AntiAimConfig.Active then
+        if Configuration.AntiAimConfig.AAType == "Spin" then
+            humanoid.AutoRotate = false
+            local rotationAngle = -math.atan2(Camera.CFrame.LookVector.Z, Camera.CFrame.LookVector.X) + tick() * Configuration.AntiAimConfig.SpinVelocity % 360
+            local newRotation = CFrame.new(root.Position) * CFrame.Angles(0, rotationAngle, 0)
+            root.CFrame = newRotation
+        end
+    else
+        humanoid.AutoRotate = OriginalRotationState
+    end
+end
+
+-- Hitbox functions with obfuscated names
+local function Hebe()
+    if not Configuration.HitboxSettings.EnabledState then
+        for player,data in pairs(Configuration.HitboxSettings.PlayerData) do
+            if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+                local root = player.Character.HumanoidRootPart
+                local dib = player.Character.Head
+                root.Size, root.Transparency = data.Size, data.Transparency
+                if data.Color then root.BrickColor = data.Color end
+                if dib then
+                    dib.Size, dib.Transparency = data.Size1, data.Transparency1
+                    if data.Color1 then dib.BrickColor = data.Color1 end
+                end
+            end
+        end
+        Configuration.HitboxSettings.PlayerData = {}
+        return
+    end
+
+    for _,player in pairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+            local root = player.Character.HumanoidRootPart
+            local dib = player.Character.Head
+            if not Configuration.HitboxSettings.PlayerData[player] then
+                Configuration.HitboxSettings.PlayerData[player] = {
+                    Size = root.Size,
+                    Transparency = root.Transparency,
+                    Color = root.BrickColor,
+                    Size1 = dib.Size,
+                    Transparency1 = dib.Transparency,
+                    Color1 = dib.BrickColor,
+                }
+            end
+            if Configuration.HitboxSettings.bibo == "Body" then
+                root.Size = Vector3.new(Configuration.HitboxSettings.SizeValue, Configuration.HitboxSettings.SizeValue, Configuration.HitboxSettings.SizeValue)
+                root.Transparency = Configuration.HitboxSettings.TransparencyValue
+                root.BrickColor = BrickColor.new(_G.Library.Flags["Top"])
+            end
+            if Configuration.HitboxSettings.bibo == "Head" then
+                if not dib then return end
+                dib.Size = Vector3.new(Configuration.HitboxSettings.SizeValue, Configuration.HitboxSettings.SizeValue, Configuration.HitboxSettings.SizeValue)
+                dib.Transparency = Configuration.HitboxSettings.TransparencyValue
+                dib.BrickColor = BrickColor.new(_G.Library.Flags["Top"])
+            end
+        end
+    end
+end
+----------------------------------------------------------------------------------------------
+
+local camera = workspace.CurrentCamera or workspace:WaitForChild("CurrentCamera")
+local defaultFOV = camera.FieldOfView
+local currentFOV = camera.FieldOfView
+
+local function UpdateFOV()
+    local targetFOV = defaultFOV
+
+    if _G.Library.Flags["zoom"] and _G.Library.Flags["zoomK"] then
+        targetFOV = _G.Library.Flags["zoomV"]
+
+    elseif _G.Library.Flags["mod"] then
+        targetFOV = _G.Library.Flags["ViewModelV"]
+    end
+
+    -- smooth lerp
+    currentFOV += (targetFOV - currentFOV) * 0.10
+    camera.FieldOfView = currentFOV
+end
+
+game:GetService("RunService").RenderStepped:Connect(UpdateFOV)
+
+local function FFe()
+    if LocalPlayer.Character then
+        local humanoid = LocalPlayer.Character:FindFirstChild("Humanoid")
+        if humanoid then
+            if not dibf then
+                Def = humanoid.WalkSpeed
+            end
+            if dibf and not _G.Library.Flags["noclip_key"] then
+                dibf = false
+                humanoid.WalkSpeed = Def
+                for _, part in pairs(LocalPlayer.Character:GetDescendants()) do
+                    if part:IsA("BasePart") then
+                        part.CanCollide = true -- Восстанавливаем коллизии
+                    end
+                end
+            end
+        end
+    end
+end
+
+
+
+local function uNN()
+    if not _G.Library.Flags["Noclip"] or not _G.Library.Flags["noclip_key"] or not LocalPlayer.Character then return end
+    local rootPart = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+    local humanoid = LocalPlayer.Character:FindFirstChild("Humanoid")
+    if not rootPart or not humanoid then return end
+
+    if _G.Library.Flags["Noclip_mode"] == "Noclip" then
+        -- Обычный Noclip: отключаем коллизии и устанавливаем скорость
+        for _, part in pairs(LocalPlayer.Character:GetDescendants()) do
+            if part:IsA("BasePart") then
+                part.CanCollide = false
+            end
+        end
+        humanoid.WalkSpeed = _G.Library.Flags["speed_noclip"]
+        dibf = true
+    if _G.Library.Flags["Noclip_mode"] == "ToggleClip" then
+        -- ToggleClip: по умолчанию включаем коллизии и восстанавливаем изначальную скорость
+        for _, part in pairs(LocalPlayer.Character:GetDescendants()) do
+            if part:IsA("BasePart") then
+                part.CanCollide = true
+            end
+        end
+        humanoid.WalkSpeed = Def
+
+
+        -- Проверяем столкновение со стенами
+        local raycastParams = RaycastParams.new()
+        raycastParams.FilterDescendantsInstances = {LocalPlayer.Character}
+        raycastParams.FilterType = Enum.RaycastFilterType.Blacklist
+
+        local directions = {
+            rootPart.CFrame.LookVector,   -- Вперед
+            -rootPart.CFrame.LookVector,  -- Назад
+            rootPart.CFrame.RightVector,  -- Вправо
+            -rootPart.CFrame.RightVector, -- Влево
+            Vector3.new(0, 1, 0),         -- Вверх (для потолка)
+            Vector3.new(0, -1, 0)         -- Вниз (для пола)
+        }
+
+        local isColliding = false
+        for _, direction in pairs(directions) do
+            local raycastResult = workspace:Raycast(rootPart.Position, direction * 3, raycastParams)
+            if raycastResult and (raycastResult.Instance:IsA("BasePart") or raycastResult.Instance:IsA("MeshPart")) then
+                isColliding = true
+                break
+            end
+        end
+
+        if isColliding then
+            -- Медленно проходим сквозь стену
+            humanoid.WalkSpeed = _G.Library.Flags["speed_noclip"].Value
+            dibf = true
+            for _, part in pairs(LocalPlayer.Character:GetDescendants()) do
+                if part:IsA("BasePart") then
+                    part.CanCollide = false
+                end
+            end
+        else
+            -- Если нет столкновения, возвращаем изначальную скорость и включаем коллизии
+            humanoid.WalkSpeed = Def
+            for _, part in pairs(LocalPlayer.Character:GetDescendants()) do
+                if part:IsA("BasePart") then
+                    part.CanCollide = true
+                end
+            end
+        end
+    end
+end
+end
+
+--------------------------------------------------------------------------------------------------
+-- Silent Aim functions with obfuscated names
+local function CheckFOV(position)
+    if not Configuration.AimConfiguration.FOVSettings.Visible then return true end
+    local mousePos = UIS:GetMouseLocation()
+    local screenPos, isVisible = Camera:WorldToViewportPoint(position)
+    return isVisible and (Vector2.new(screenPos.X, screenPos.Y) - mousePos).Magnitude <= Configuration.AimConfiguration.FOVSettings.Radius
+end
+
+local function FindBestTarget()
+    local target, minDistance = nil, math.huge
+    local localRoot = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+    if not localRoot then return nil end
+
+    for _,player in pairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("Humanoid") then
+            local humanoid = player.Character.Humanoid
+            local part = Configuration.AimConfiguration.TargetPart == "Head" and player.Character:FindFirstChild("Head") or player.Character:FindFirstChild("HumanoidRootPart")
+            
+            if part and humanoid.Health > 0 and CheckFOV(part.Position) then
+                if Configuration.AimConfiguration.CheckWalls then
+                    local params = RaycastParams.new()
+                    params.FilterDescendantsInstances = {LocalPlayer.Character, player.Character}
+                    params.FilterType = Enum.RaycastFilterType.Blacklist
+                    local result = workspace:Raycast(localRoot.Position, (part.Position - localRoot.Position).Unit * (part.Position - localRoot.Position).Magnitude, params)
+                    if result and result.Instance:IsDescendantOf(player.Character) then
+                        local distance = (localRoot.Position - part.Position).Magnitude
+                        if distance < minDistance then
+                            minDistance = distance
+                            target = {Player = player, Part = part}
+                        end
+                    end
+                else
+                    local distance = (localRoot.Position - part.Position).Magnitude
+                    if distance < minDistance then
+                        minDistance = distance
+                        target = {Player = player, Part = part}
+                    end
+                end
+            end
+        end
+    end
+    return target
+end
+
+local function GetClosest()
+	local Target = nil;
+	local Closest = Configuration.AimConfiguration.FOVSettings.Radius;
+	for _, v in pairs(Players:GetPlayers()) do
+		if (v.Character and (v ~= plr) and v.Character:FindFirstChild(Configuration.AimConfiguration.TargetPart)) then
+			local Position, OnScreen = camera:WorldToScreenPoint(v.Character[Configuration.AimConfiguration.TargetPart].Position);
+			local Distance = (Vector2.new(Position.X, Position.Y) - Vector2.new(mouse.X, mouse.Y)).Magnitude;
+			if ((Distance < Closest) and OnScreen) then
+				Closest = Distance;
+				Target = v.Character[Configuration.AimConfiguration.TargetPart];
+			end
+		end
+	end
+	return Target;
+end
+
+function getDirection(Origin, Position)
+    return (Position - Origin).Unit * (Origin - Position).Magnitude
+end
+
+ExpectedArguments = {Raycast={ArgCountRequired=3,Args={"Instance","Vector3","Vector3","RaycastParams"}}}
+function getDirection(Origin, Position)
+    return (Position - Origin).Unit * (Origin - Position).Magnitude
+end
+local function ValidateArguments(Args, RayMethod)
+    local Matches = 0
+    if (#Args < RayMethod.ArgCountRequired) then
+        return false
+    end
+    for Pos, Argument in next, Args do
+        if (typeof(Argument) == RayMethod.Args[Pos]) then
+            Matches = Matches + 1
+        end
+    end
+    return Matches >= RayMethod.ArgCountRequired
+end
+
+local Target;
+RunService.RenderStepped:Connect(function()
+	Target = GetClosest()
+end)
+
+
+local function UAm()
+    if not Configuration.AimConfiguration.ActiveState then
+        Configuration.AimConfiguration.LineSettings.LineObject.Visible = false
+        Configuration.AimConfiguration.FOVCircle.Visible = false
+        if Configuration.AimConfiguration.TeleportInfo then
+            local root = Configuration.AimConfiguration.TeleportInfo.Player.Character and Configuration.AimConfiguration.TeleportInfo.Player.Character:FindFirstChild("HumanoidRootPart")
+            if root and Configuration.AimConfiguration.TeleportInfo.OriginalCF then
+                root.CFrame = Configuration.AimConfiguration.TeleportInfo.OriginalCF
+            end
+            Configuration.AimConfiguration.TeleportInfo = nil
+        end
+        return
+    end
+
+    local target = FindBestTarget()
+    local isActive
+    
+    if _G.Library.Flags["Mou1"] then
+        isActive = UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) or 
+            (Configuration.AimConfiguration.ActivationKey and UIS:IsKeyDown(Configuration.AimConfiguration.ActivationKey)) or 
+            (Configuration.AimConfiguration.MouseButton and UIS:IsMouseButtonPressed(Configuration.AimConfiguration.MouseButton))
+    else
+        isActive = 
+            (Configuration.AimConfiguration.ActivationKey and UIS:IsKeyDown(Configuration.AimConfiguration.ActivationKey)) or 
+            (Configuration.AimConfiguration.MouseButton and UIS:IsMouseButtonPressed(Configuration.AimConfiguration.MouseButton))
+    end
+    
+    if Configuration.AimConfiguration.LineSettings.ShowLine and target then
+        local screenPos, isVisible = Camera:WorldToViewportPoint(target.Part.Position)
+        Configuration.AimConfiguration.LineSettings.LineObject.Visible = isVisible
+        if isVisible then
+            Configuration.AimConfiguration.LineSettings.LineObject.From = UIS:GetMouseLocation()
+            Configuration.AimConfiguration.LineSettings.LineObject.To = Vector2.new(screenPos.X, screenPos.Y)
+        end
+    else
+        Configuration.AimConfiguration.LineSettings.LineObject.Visible = false
+    end
+
+    local mousePos = UIS:GetMouseLocation()
+    Configuration.AimConfiguration.FOVCircle.Position = mousePos
+    Configuration.AimConfiguration.FOVCircle.Radius = Configuration.AimConfiguration.FOVSettings.Radius
+    Configuration.AimConfiguration.FOVCircle.Visible = Configuration.AimConfiguration.FOVSettings.Visible
+
+    if isActive and target and Configuration.AimConfiguration.AimMode == "Teleport" then
+        if not Configuration.AimConfiguration.TeleportInfo or Configuration.AimConfiguration.TeleportInfo.Player ~= target.Player then
+            Configuration.AimConfiguration.TeleportInfo = {
+                Player = target.Player,
+                Part = target.Part,
+                OriginalCF = target.Player.Character.HumanoidRootPart.CFrame
+            }
+        end
+        
+        local ray = Camera:ViewportPointToRay(mousePos.X, mousePos.Y)
+        local position = ray.Origin + ray.Direction * 20
+        local offset = target.Part.Position - target.Player.Character.HumanoidRootPart.Position
+        target.Player.Character.HumanoidRootPart.CFrame = CFrame.new(position - offset)
+    elseif not isActive and Configuration.AimConfiguration.TeleportInfo then
+        local root = Configuration.AimConfiguration.TeleportInfo.Player.Character and Configuration.AimConfiguration.TeleportInfo.Player.Character:FindFirstChild("HumanoidRootPart")
+        if root and Configuration.AimConfiguration.TeleportInfo.OriginalCF then
+            root.CFrame = Configuration.AimConfiguration.TeleportInfo.OriginalCF
+        end
+        Configuration.AimConfiguration.TeleportInfo = nil
+    end
+end
+local function Uti()
+    if Configuration.TimeChanger then
+        Lighting.ClockTime = Configuration.Time
+    end
+    if not Configuration.TimeChanger then
+        Lighting.ClockTime = Configuration.oldTime
+    end
+end
+
+
+-- Flight system with obfuscated names
+local function FFF()
+    local character = LocalPlayer.Character
+    if not character or not character:FindFirstChild("HumanoidRootPart") or not character:FindFirstChild("Humanoid") then return end
+    
+    local rootPart = character.HumanoidRootPart
+    local humanoid = character.Humanoid
+    
+    if Configuration.FlightSettings.Enabled and Configuration.FlightSettings.ToggleKey then
+        humanoid.PlatformStand = true
+
+        if Configuration.FlightSettings.FlightType == "FreeFly" then
+            local direction = Vector3.new()
+            if UIS:IsKeyDown(Enum.KeyCode.W) then direction = direction + Camera.CFrame.LookVector end
+            if UIS:IsKeyDown(Enum.KeyCode.S) then direction = direction - Camera.CFrame.LookVector end
+            if UIS:IsKeyDown(Enum.KeyCode.A) then direction = direction - Camera.CFrame.RightVector end
+            if UIS:IsKeyDown(Enum.KeyCode.D) then direction = direction + Camera.CFrame.RightVector end
+            if UIS:IsKeyDown(Enum.KeyCode.Space) then direction = direction + Vector3.new(0, 1, 0) end
+            if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then direction = direction - Vector3.new(0, 1, 0) end
+
+            if direction.Magnitude > 0 then
+                rootPart.Velocity = direction.Unit * Configuration.FlightSettings.FlightSpeed
+            else
+                rootPart.Velocity = Vector3.new()
+            end
+
+        elseif Configuration.FlightSettings.FlightType == "JumpFly" then
+            if UIS:IsKeyDown(Enum.KeyCode.Space) and humanoid:GetState() == Enum.HumanoidStateType.Jumping then
+                rootPart.Velocity = Vector3.new(rootPart.Velocity.X, Configuration.FlightSettings.FlightSpeed, rootPart.Velocity.Z)
+                task.wait(0.1)
+                rootPart.Velocity = Vector3.new(rootPart.Velocity.X, 0, rootPart.Velocity.Z)
+            end
+
+        elseif Configuration.FlightSettings.FlightType == "ClockFly" then
+            rootPart.Velocity = Vector3.new(rootPart.Velocity.X, -5, rootPart.Velocity.Z)
+        end
+    else
+        humanoid.PlatformStand = false
+    end
+end
+
+-- ClockFly click handler
+UIS.InputBegan:Connect(function(input)
+    if Configuration.FlightSettings.Enabled and Configuration.FlightSettings.FlightType == "ClockFly" and input.UserInputType == Enum.UserInputType.MouseButton1 then
+        local character = LocalPlayer.Character
+        if character and character:FindFirstChild("HumanoidRootPart") then
+            character.HumanoidRootPart.Velocity = Vector3.new(character.HumanoidRootPart.Velocity.X, 30, character.HumanoidRootPart.Velocity.Z)
+        end
+    end
+end)
+
+local window = Library.Window(
+    "Vagrant OLD", 
+    Vector2.new(500, 620)
+)
+if window then 
+    -- Main tab
+    local man = window:Tab("Combat")
+
+    -- Hitbox section
+    local hebob = man:Section("Hitbox", "Left")
+    hebob:Toggle({
+        Title = "Enable", 
+        Flag = "hb_enable",
+        Callback = function(v) Configuration.HitboxSettings.EnabledState = v end
+    })
+    hebob:Dropdown({
+        Title = "Target",
+        Flag = "sa_target",
+        List = {"Head", "Body"},
+        Default = "Body",
+        Callback = function(v) Configuration.HitboxSettings.bibo = v end
+    })
+    hebob:Slider({
+        Title = "Size", 
+        Flag = "hb_size",
+        Min = 1, Max = 4, Default = 1,
+        Callback = function(v) Configuration.HitboxSettings.SizeValue = v end
+    })
+
+    hebob:Slider({
+        Title = "Transparency", 
+        Flag = "hb_trans",
+        Min = 0, Max = 1, Default = 0.5, Decimals = 0.1,
+        Callback = function(v) Configuration.HitboxSettings.TransparencyValue = v end
+    })
+
+    hebob:Colorpicker({
+        Color = Library.Theme.Accent[2], 
+        Flag = "Top"
+    })
+    -- Silent Aim section
+    local ammi = man:Section("Silent Aim", "Right")
+    ammi:Toggle({
+        Title = "Enable",
+        Flag = "sa_enable",
+        Callback = function(v)
+            Configuration.AimConfiguration.ActiveState = v
+            getgenv().silent = v -- ADD THIS
+        end
+    })
+    ammi:Dropdown({
+        Title = "Target",
+        Flag = "sa_target",
+        List = {"Head", "Body"},
+        Default = "Head",
+        Callback = function(v) Configuration.AimConfiguration.TargetPart = v end
+    })
+
+    ammi:Dropdown({
+        Title = "Aim Type",
+        Flag = "sa_type",
+        List = {"Teleport", "Bullet"},
+        Default = "Teleport",
+        Callback = function(v) Configuration.AimConfiguration.AimMode = v end
+    })
+
+    ammi:Toggle({
+        Title = "Show FOV",
+        Flag = "sa_fov",
+        Callback = function(v) Configuration.AimConfiguration.FOVSettings.Visible = v end
+    }):Colorpicker({
+        Color = Library.Theme.Accent[2],
+        Flag = "fov color",
+        Callback = function(v) Configuration.AimConfiguration.FOVCircle.Color = v end
+    })
+
+    ammi:Slider({
+        Title = "FOV Size",
+        Flag = "sa_fovsize",
+        Min = 1, Max = 700, Default = 200,
+        Callback = function(v) 
+            ufv()
+        end
+    })
+    ammi:Toggle({
+        Title = "Dynamic Fov",
+        Flag = "dynamic",
+        Callback = function(v) end
+    })
+
+    ammi:Toggle({
+        Title = "Show Line",
+        Flag = "sa_line",
+        Callback = function(v) Configuration.AimConfiguration.LineSettings.ShowLine = v end
+    }):Colorpicker({
+        Color = Library.Theme.Accent[2],
+        Flag = "lineC",
+        Callback = function(v) Configuration.AimConfiguration.LineSettings.LineObject.Color = v end
+    })
+
+    ammi:Toggle({
+        Title = "Wall Check",
+        Flag = "sa_wallcheck",
+        Callback = function(v) Configuration.AimConfiguration.CheckWalls = v end
+    })
+
+    ammi:Button({
+        Title = "Set Keybind",
+        Callback = function()
+            local input = UIS.InputBegan:Wait()
+            if input.UserInputType == Enum.UserInputType.Keyboard then
+                Configuration.AimConfiguration.ActivationKey = input.KeyCode
+            else
+                Configuration.AimConfiguration.MouseButton = input.UserInputType
+            end
+        end
+    })
+    local debounce = false
+    ammi:Toggle({
+    Title = "Underground Resolver (Buggy)",
+    Flag = "ug_shot",
+    Callback = function(enabled) end
+}):Keybind({
+    Title = "Resolver Key",
+    Flag = "ug_shot_key",
+    Key = Enum.KeyCode.E, -- change to whatever key you want
+    Callback = function()
+        if not _G.Library.Flags["ug_shot"] then return end
+        if debounce then return end
+        debounce = true
+
+        local character = player.Character
+        if not character then return end
+
+        local hrp = character:FindFirstChild("HumanoidRootPart")
+        if not hrp then return end
+
+        local original = hrp.CFrame
+        hrp.CFrame = hrp.CFrame - Vector3.new(0, 3, 0)
+        task.wait(1)
+        hrp.CFrame = original
+
+        task.wait(0.5)
+        debounce = false
+    end
+})
+    ammi:Toggle({
+        Title = "Use Mouse1 in aim",
+        Flag = "Mou1",
+        Callback = function(v) end
+    })
+
+    -- ESP tab
+    local efg = window:Tab("Visuals")
+    window:SwitchTab(efg)
+    -- Player ESP section
+    local pl = efg:Section("Player ESP", "Left")
+    local bb = efg:Section("World", "Right")
+    bb:Toggle({
+        Title = "Enable TimeChanger",
+        Flag = "Time_enable",
+        Default = false,
+        Callback = function(v)
+            Configuration.TimeChanger = v
+        end
+    })
+    bb:Slider({
+        Title = "Time value",
+        Flag = "time_value",
+        Min = 0,
+        Max = 24,
+        Default = 12,
+        Callback = function(v) Configuration.Time = v end
+    })
+    bb:Button({
+        Title = "Fullbright",
+        Callback = function()
+            local Lighting = game:GetService("Lighting")
+            if Lighting:FindFirstChildOfClass("Atmosphere") then
+                Lighting:FindFirstChildOfClass("Atmosphere"):Destroy()
+            end
+            Lighting.Brightness = 2
+            Lighting.OutdoorAmbient = Color3.fromRGB(128, 128, 128)
+            Lighting.GlobalShadows = false
+        end
+    })
+    bb:Button({
+        Title = "No Grass",
+        Callback = function(first)
+            sethiddenproperty(game:GetService("Workspace").Terrain, "Decoration", false)
+            window.SendNotification(
+                "Warning", -- Normal, Warning, Error 
+                "No grass Activated. Dont press 2nd time", 
+                5
+            )
+        end
+    })
+
+
+    -- Function to safely update ESP flags
+    local function updateESPFlag(flagName, value)
+        if _esplib and _esplib.flags then
+            _esplib.flags[flagName] = value
+            if _esplib.refresh_elements then
+                _esplib.refresh_elements()
+            end
+        end
+    end
+
+    -- Function to update color flags properly
+    local function updateESPColorFlag(flagName, color)
+        if _esplib and _esplib.flags then
+            _esplib.flags[flagName] = { Color = color }
+            if _esplib.refresh_elements then
+                _esplib.refresh_elements()
+            end
+        end
+    end
+
+pl:Toggle({
+        Title = "Enable ESP",
+        Flag = "esp_enable",
+        Default = false,
+        Callback = function(v)
+            _esplib.teamSettings.enemy.enabled = v
+        end
+    })
+
+    pl:Toggle({
+        Title = "Box",
+        Flag = "esp_box",
+        Default = false,
+        Callback = function(v)
+            _esplib.teamSettings.enemy.box = v
+        end
+    }):Colorpicker({
+        Color = Library.Theme.Accent[2],
+        Flag = "esp_boxcolor",
+        Callback = function(v)
+            _esplib.teamSettings.enemy.boxColor[1] = v
+        end
+    })
+
+    pl:Toggle({
+        Title = "Name",
+        Flag = "esp_name",
+        Default = false,
+        Callback = function(v)
+            _esplib.teamSettings.enemy.name = v
+        end
+    }):Colorpicker({
+        Color = Library.Theme.Accent[2],
+        Flag = "esp_namecolor",
+        Callback = function(v)
+            _esplib.teamSettings.enemy.nameColor[1] = v
+        end
+    })
+
+    pl:Toggle({
+        Title = "Health Bar",
+        Flag = "esp_healthbar",
+        Default = false,
+        Callback = function(v)
+            _esplib.teamSettings.enemy.healthBar = v
+        end
+    })
+
+    pl:Toggle({
+        Title = "Health Text",
+        Flag = "esp_healthtext",
+        Default = false,
+        Callback = function(v)
+            _esplib.teamSettings.enemy.healthText = v
+        end
+    }):Colorpicker({
+        Color = Library.Theme.Accent[2],
+        Flag = "esp_healthcolor",
+        Callback = function(v)
+            _esplib.teamSettings.enemy.healthTextColor[1] = v
+        end
+    })
+
+    pl:Toggle({
+        Title = "Tracers",
+        Flag = "esp_tracer",
+        Default = false,
+        Callback = function(v)
+            _esplib.teamSettings.enemy.tracer = v
+        end
+    }):Colorpicker({
+        Color = Library.Theme.Accent[2],
+        Flag = "esp_tracercolor",
+        Callback = function(v)
+            _esplib.teamSettings.enemy.tracerColor[1] = v
+        end
+    })
+
+    pl:Dropdown({
+        Title = "Tracer Origin",
+        Flag = "esp_tracerorigin",
+        List = {"Top", "Bottom", "Mouse"},
+        Default = "Top",
+        Callback = function(v)
+            _esplib.teamSettings.enemy.tracerOrigin = v
+        end
+    })
+
+    pl:Toggle({
+        Title = "Distance",
+        Flag = "esp_distance",
+        Default = false,
+        Callback = function(v)
+            _esplib.teamSettings.enemy.distance = v
+        end
+    }):Colorpicker({
+        Color = Library.Theme.Accent[2],
+        Flag = "esp_distcolor",
+        Callback = function(v)
+            _esplib.teamSettings.enemy.distanceColor[1] = v
+        end
+    })
+
+    pl:Toggle({
+        Title = "Chams",
+        Flag = "esp_chams",
+        Default = false,
+        Callback = function(v)
+            _esplib.teamSettings.enemy.chams = v
+        end
+    })
+    pl:Colorpicker({
+        Title ="Chams outline color",
+        Color = Library.Theme.Accent[2],
+        Flag = "esp_chamsoutline",
+        Callback = function(v)
+            _esplib.teamSettings.enemy.chamsOutlineColor[1] = v
+        end
+    })
+    pl:Colorpicker({
+        Title ="Chams Fill color",
+        Color = Library.Theme.Accent[2],
+        Flag = "esp_chamsfill",
+        Callback = function(v)
+            _esplib.teamSettings.enemy.chamsFillColor[1] = v
+        end
+    })
+
+    pl:Toggle({
+        Title = "Player Arrows",
+        Flag = "esp_arrows",
+        Default = false,
+        Callback = function(v)
+            _esplib.teamSettings.enemy.offScreenArrow = v
+        end
+    }):Colorpicker({
+        Color = Library.Theme.Accent[2],
+        Flag = "esp_arrowscolor",
+        Callback = function(v)
+            _esplib.teamSettings.enemy.offScreenArrowColor[1] = v
+        end
+    })
+
+    pl:Slider({
+        Title = "Arrows Radius",
+        Flag = "esp_arrowsradius",
+        Min = 0,
+        Max = 600,
+        Default = 60,
+        Callback = function(v)
+            _esplib.teamSettings.enemy.offScreenArrowRadius = v
+        end
+    })
+
+    pl:Slider({
+        Title = "Arrows Size",
+        Flag = "esp_arrowssize",
+        Min = 0,
+        Max = 600,
+        Default = 60,
+        Callback = function(v)
+            _esplib.teamSettings.enemy.offScreenArrowSize = v
+        end
+    })
+    _G.ArmColorEnabled = false
+    _G.ArmColorValue = Library.Theme.Accent[2]
+
+    local function applyArmColor()
+        if not _G.ArmColorEnabled then return end
+
+        local bodyColors = workspace:FindFirstChild("Players")
+            and workspace.Players:FindFirstChild(game.Players.LocalPlayer.Name)
+            and workspace.Players.luawfaqef16:FindFirstChild("Body Colors")
+
+        if not bodyColors then return end
+
+        for _, name in ipairs({
+            "RightArmColor3",
+            "RightArmColor",
+            "LeftArmColor3",
+            "LeftArmColor"
+        }) do
+            local obj = bodyColors:FindFirstChild(name)
+            if obj then
+                obj.Value = _G.ArmColorValue
+            end
+        end
+    end
+
+    pl:Toggle({
+        Title = "Arm Chams",
+        Flag = "arm_color_toggle",
+        Default = false,
+        Callback = function(v)
+            _G.ArmColorEnabled = v
+            applyArmColor() -- apply instantly when toggled on
+        end
+    }):Colorpicker({
+        Color = Library.Theme.Accent[2],
+        Flag = "arm_color_picker",
+        Callback = function(v)
+            _G.ArmColorValue = v
+            applyArmColor() -- update live when color changes
+        end
+    })
+
+    bb:Toggle({
+        Title = "POV",
+        Flag = "mod",
+        Callback = function(first) end
+    })
+    bb:Slider({
+        Title = "Value",
+        Flag = "ViewModelV",
+        Min = 70,
+        Max = 120,
+        Decimals = 1,
+        Default = 70,
+        Callback = function(v) end
+    })
+    bb:Toggle({
+        Title = "Zoom",
+        Flag = "zoom",
+        Callback = function(first) end
+    }):Keybind({
+        Title = "zoom toggle key",
+        Flag = "zoomK",
+        Key = Enum.KeyCode.F,
+        Callback = function(v) end
+    })
+    bb:Slider({
+        Title = "Zoom Value",
+        Flag = "zoomV",
+        Min = 1,
+        Max = 70,
+        Decimals = 0.5,
+        Default = 70,
+        Callback = function(v) end
+    })
+
+    -- Hacks tab
+    local hh = window:Tab("Hacks")
+    
+    -- Anti-Aim section
+    local aA = hh:Section("Anti-Aim", "Left")
+
+    aA:Toggle({
+        Title = "Enable Anti-Aim",
+        Flag = "aa_enable",
+        Callback = function(v) 
+            Configuration.AntiAimConfig.Active = v 
+            if not v and LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+                LocalPlayer.Character:FindFirstChildOfClass("Humanoid").AutoRotate = OriginalRotationState
+            end
+        end
+    }):Keybind({
+        Title = "Underground Toggle Key",
+        Flag = "aa_undergroundkey",
+        Key = Enum.KeyCode.B,
+        Callback = function(v) end
+    })
+
+    aA:Dropdown({
+        Title = "Anti-Aim Type",
+        Flag = "aa_type",
+        List = {"Spin", "Underground"},
+        Default = "Spin",
+        Callback = function(v) Configuration.AntiAimConfig.AAType = v end
+    })
+
+    aA:Slider({
+        Title = "Spin Speed",
+        Flag = "aa_spinspeed",
+        Min = 1,
+        Max = 30,
+        Default = 10,
+        Callback = function(v) Configuration.AntiAimConfig.SpinVelocity = v end
+    })
+
+    aA:Slider({
+        Title = "Underground Height",
+        Flag = "aa_undergroundheight",
+        Min = -10,
+        Max = -1,
+        Default = -1,
+        Callback = function(v) Configuration.AntiAimConfig.UndergroundOffset = v end
+    })
+
+    local dkc = hh:Section("Movement", "Right")
+    -- Flight functionality
+    dkc:Toggle({
+        Title = "Fly",
+        Flag = "fly_enable",
+        Callback = function(v) 
+            Configuration.FlightSettings.Enabled = v 
+            if not v and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+                LocalPlayer.Character.Humanoid.PlatformStand = false
+            end
+        end
+    }):Keybind({
+        Title = "fly toggle key",
+        Flag = "fly_key",
+        Key = Enum.KeyCode.N,
+        Callback = function(v)
+            Configuration.FlightSettings.ToggleKey = v 
+        end
+    })
+    dkc:Dropdown({
+        Title = "Fly Mode",
+        Flag = "fly_mode",
+        List = Configuration.FlightSettings.AvailableModes,
+        Default = Configuration.FlightSettings.FlightType,
+        Callback = function(v) Configuration.FlightSettings.FlightType = v end
+    })
+
+    dkc:Slider({
+        Title = "Fly Speed",
+        Flag = "fly_speed",
+        Min = 20,
+        Max = 80,
+        Default = Configuration.FlightSettings.FlightSpeed,
+        Callback = function(v) Configuration.FlightSettings.FlightSpeed = v end
+    })
+    dkc:Toggle({
+        Title = "Cframe SpeedHack",
+        Flag = "speedhack_enabled",
+        Callback = function(first) 
+            tpwalking = first
+        end
+    }):Keybind({
+        Title = "CframeS keybund",
+        Flag = "cframe_key",
+        Key = Enum.KeyCode.M,
+        Callback = function(v) end
+    })
+
+    dkc:Slider({
+        Title = "Speed",
+        Flag = "speed",
+        Min = 0,
+        Max = 2,
+        Decimals = 0.1,
+        Default = Configuration.FlightSettings.FlightSpeed,
+        Callback = function(v) Configuration.tpwalkspeed = v end
+    })
+    local noJumpCooldownEnabled = false
+    local lastJump = 0
+    local minGroundTime = 0.8
+
+    dkc:Toggle({
+        Title = "No Jump Cooldown",
+        Flag = "no_jump_cooldown",
+        Default = false,
+        Callback = function(enabled)
+            noJumpCooldownEnabled = enabled
+        end
+    })
+
+    UIS.JumpRequest:Connect(function()
+        if not noJumpCooldownEnabled then return end
+        
+        local character = player.Character
+        if not character then return end
+        local humanoid = character:FindFirstChildOfClass("Humanoid")
+        if not humanoid then return end
+
+        local now = tick()
+        if humanoid.FloorMaterial ~= Enum.Material.Air and now - lastJump >= minGroundTime then
+            humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+            lastJump = now
+        end
+    end)
+
+    local UIS = game:GetService("UserInputService")
+
+    dkc:Toggle({
+        Title = "Noclip",
+        Flag = "Noclip",
+        Callback = function() end
+    }):Keybind({
+        Title = "Noclip Toggle Key",
+        Flag = "noclip_key",
+        Key = Enum.KeyCode.F,
+        Callback = function(v) end
+    })
+
+    dkc:Dropdown({
+        Title = "Noclip Mode",
+        Flag = "Noclip_mode",
+        List = {"Noclip", "ToggleClip"},
+        Default = "Noclip",
+        Callback = function(v) end
+    })
+    dkc:Slider({
+        Title = "Speed Noclip",
+        Flag = "speed_noclip",
+        Min = 4,
+        Max = 12,
+        Decimals = 1,
+        Default = 4,
+        Callback = function(v) end
+    })
+    local db = hh:Section("Boat Functions","Left")
+    -- boat speedhack functions
+    db:Toggle({
+        Title = "Boat SpeedHack",
+        Flag = "speedB",
+        Callback = function(v) end
+    }):Keybind({
+        Title = "Boat SpeedHack",
+        Flag = "speedB_key",
+        Key = Enum.KeyCode.H,
+        Callback = function(v) end
+    })
+    db:Slider({
+        Title = "Speed Amout",
+        Flag = "speedBV",
+        Min = 20,
+        Max = 300,
+        Default = Configuration.FlightSettings.FlightSpeed,
+        Callback = function(v)  end
+    })
+    db:Toggle({
+        Title = "Boat Fly up",
+        Flag = "flyB",
+        Callback = function(v) end
+    }):Keybind({
+        Title = "Boat Fly",
+        Flag = "flyB_key",
+        Key = Enum.KeyCode.H,
+        Callback = function(v) end
+    })
+    db:Toggle({
+        Title = "Boat Noclip",
+        Flag = "BoatN",
+        Callback = function(v) end
+    }):Keybind({
+        Title = "Boat Noclip Key",
+        Flag = "BoatN_key",
+        Key = Enum.KeyCode.J,
+        Callback = function(v) end
+    })
+
+    window:SwitchTab(man)
+    -- Load ESP
+    if _esplib then _esplib.Load() end
+
+    -- Main loop
+    RunService.RenderStepped:Connect(function()
+        Hebe()
+        UAm()
+        FFF()
+        eAA()
+        Uti()
+        uNN()
+        FFe()
+        uBS()
+        uuu()
+        ufv()
+        ProcessNPCs()
+        pcall(handleHoverboatCollisions)
+    end)
+    undAA()
+    window:AddSettingsTab()
+end
+local oldNamecall;
+oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(...)
+	local Method = getnamecallmethod();
+	local Arguments = {...};
+	local self = Arguments[1];
+	if (getgenv().silent and (self == workspace) and (Configuration.AimConfiguration.AimMode == "Bullet") and not checkcaller() and (Method == "Raycast")) then
+		if ValidateArguments(Arguments, ExpectedArguments.Raycast) then
+			local A_Origin = Arguments[2];
+			local HitPart = Target;
+			if HitPart then
+				Arguments[3] = getDirection(A_Origin, HitPart.Position);
+
+				return oldNamecall(unpack(Arguments));
+			end
+		end
+	end
+	return oldNamecall(...);
+end));
